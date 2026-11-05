@@ -37,6 +37,7 @@ export function selectionHasBlockedWord(selection) {
   const texts = [
     selection.character?.name,
     selection.character?.lookText,
+    selection.character?.creature,
     ...(Array.isArray(selection.character?.features) ? selection.character.features : []),
     selection.trait?.label,
     selection.place?.name,

@@ -9,11 +9,13 @@ export type StoryPdfMetadataInput = {
   createdAt: Date;
   // 파일 이름 앞부분 (예: "금산중앙초_5-3-7_이도윤"). 패들렛에 올릴 때 누구 것인지 알아보기 쉽게.
   ownerLabel?: string;
+  // 동물·사물 주인공이면 호칭 대신 이 말을 쓴다(예: "아기 고양이")
+  heroWord?: string;
 };
 
 export function buildStoryPdfMetadata(input: StoryPdfMetadataInput) {
   const date = input.createdAt.toISOString().slice(0, 10);
-  const genderLabel = heroTitleWord(input.gender, input.age);
+  const genderLabel = input.heroWord?.trim() || heroTitleWord(input.gender, input.age);
   const place = input.place?.trim() || "이야기 나라";
 
   return {

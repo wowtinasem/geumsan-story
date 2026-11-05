@@ -256,7 +256,9 @@ function buildPrompt(selection, grade, student) {
   const readerLabel = isMiddle ? `중학교 ${student.grade}학년` : `초등 ${gradeLabel}학년`;
   const g = selection.character?.gender;
   // 예: "여성, 노년(70살 이상) 할머니". 나이대 정보가 없으면 유형만 쓴다.
-  const genderWord = cleanPromptText(selection.character?.heroLabel, 60) || heroTypeWords[g] || "";
+  // 동물·사물 주인공(학생이 직접 씀). 있으면 사람 유형·나이대 대신 이것이 주인공이다.
+  const creature = cleanPromptText(selection.character?.creature, 20);
+  const genderWord = creature || cleanPromptText(selection.character?.heroLabel, 60) || heroTypeWords[g] || "";
   const genderPart = genderWord ? ` (${genderWord})` : "";
   const name = selection.character?.name || "주인공";
   const trait = selection.trait?.label || "다정한";
@@ -287,7 +289,7 @@ function buildPrompt(selection, grade, student) {
 반드시 지킬 고정값(절대 바꾸지 않는다):
 - 주인공의 이름은 반드시 '${name}'(으)로 한다. 다른 이름으로 바꾸거나 새로 지어내지 않는다.
 - 배경(장소)은 반드시 '${placeName}'(으)로 한다. 아래 규칙의 예시에 다른 장소가 나와도 그것으로 바꾸지 않는다.
-${placeName === "칠백의총" ? "- 이 장소는 나라를 위해 목숨을 바친 분들을 기리는 곳이다. 추모하는 마음을 지키고, 소란스럽거나 가볍게 다루지 않는다. 파티·장난 같은 요소는 넣지 않는다.\n" : ""}${placeName === "관촉사 은진미륵" ? "- 이 장소는 오래된 문화유산(커다란 돌부처가 있는 절)이다. 조용하고 예의 바르게 둘러보는 이야기로 쓰고, 종교 의식이나 믿음을 권하는 내용은 넣지 않는다. 돌부처에 오르거나 장난치지 않는다.\n" : ""}${placeName === "선샤인랜드" ? "- 이 장소는 옛 거리를 꾸며 놓은 오늘날의 촬영장이다. 주인공은 오늘날 사람으로 구경을 와서 옛 간판과 골목을 둘러본다.\n" : ""}${genderWord ? `- 주인공은 '${genderWord}'이다. 성별과 나이대를 바꾸지 않고, 그 나이에 어울리는 말투와 행동으로 쓴다.\n` : ""}${!isUpper ? "- 초등 3~4학년용이므로 각 쪽은 반드시 1~2개의 짧은 문장, 한 쪽당 40~70자 이내로 짧게 쓴다. 절대 길게 늘여 쓰지 않는다.\n" : ""}
+${placeName === "칠백의총" ? "- 이 장소는 나라를 위해 목숨을 바친 분들을 기리는 곳이다. 추모하는 마음을 지키고, 소란스럽거나 가볍게 다루지 않는다. 파티·장난 같은 요소는 넣지 않는다.\n" : ""}${placeName === "관촉사 은진미륵" ? "- 이 장소는 오래된 문화유산(커다란 돌부처가 있는 절)이다. 조용하고 예의 바르게 둘러보는 이야기로 쓰고, 종교 의식이나 믿음을 권하는 내용은 넣지 않는다. 돌부처에 오르거나 장난치지 않는다.\n" : ""}${placeName === "선샤인랜드" ? "- 이 장소는 옛 거리를 꾸며 놓은 오늘날의 촬영장이다. 주인공은 오늘날 사람으로 구경을 와서 옛 간판과 골목을 둘러본다.\n" : ""}${creature ? `- 주인공은 사람이 아니라 '${creature}'이다. 사람이나 다른 것으로 바꾸지 않는다. 말하고 생각할 수 있는 동화 속 주인공으로 쓰되, '${creature}'의 생김새·움직임·할 수 있는 일(예: 고양이는 살금살금 걷고 냄새를 잘 맡음, 우산은 비를 막아 줌)이 사건을 풀어 가는 데 드러나게 쓴다.\n` : genderWord ? `- 주인공은 '${genderWord}'이다. 성별과 나이대를 바꾸지 않고, 그 나이에 어울리는 말투와 행동으로 쓴다.\n` : ""}${!isUpper ? "- 초등 3~4학년용이므로 각 쪽은 반드시 1~2개의 짧은 문장, 한 쪽당 40~70자 이내로 짧게 쓴다. 절대 길게 늘여 쓰지 않는다.\n" : ""}
 중요 소재 반영 규칙:
 - 2쪽 발단에는 반드시 '${opening}'의 핵심 소재가 보여야 한다.
 - 3쪽 전개에는 반드시 '${development}'의 핵심 행동이 이어져야 한다.
@@ -548,7 +550,14 @@ function buildImagePrompt(selection, scene, pageIndex) {
   let characterBible;
   let speciesNote;
   let consistencyLine;
-  if (gender === "robot") {
+  const creature = cleanPromptText(selection.character?.creature, 20);
+  if (creature) {
+    // 동물·사물 주인공: 학생이 한국어로 쓴 것을 그대로 그린다(사람으로 바꾸지 않는다).
+    const bodyColor = hair ? hair.replace(/\s*hair$/, "") : "";
+    characterBible = `a cute, friendly storybook character that is exactly what the student wrote in Korean: "${creature}" — draw it as that animal or object itself, with big expressive friendly eyes and a gentle smile${bodyColor ? `, mainly ${bodyColor} in color` : ""}${featureText}${lookText ? `, decorated exactly as the student described in Korean: ${lookText}` : ""}`;
+    speciesNote = ` (a "${creature}", not a human, not a human child in a costume)`;
+    consistencyLine = `Do not redesign the protagonist between pages. Always draw the protagonist as the same "${creature}" with the same shape, size, and colors; never turn it into a human or a different animal or object.`;
+  } else if (gender === "robot") {
     const bodyColor = hair ? hair.replace(/\s*hair$/, "") : "silver";
     characterBible = `a friendly rounded robot, ${ageDesc || "a child-sized small robot"}, with smooth ${bodyColor}-colored body panels, glowing round eyes, a gentle cheerful expression${featureText}${lookText ? `, decorated exactly as the student described in Korean: ${lookText}` : ""}`;
     speciesNote = ", a friendly cute robot (not an animal, not a human child)";
@@ -592,7 +601,7 @@ function buildImagePrompt(selection, scene, pageIndex) {
           : "Do not dress anyone in traditional hanbok, Joseon-era clothing, gat hats, or old-fashioned costumes.",
         "Grandparents wear modern clothes like cardigans, blouses, vests, and slacks, not hanbok."
       ].join(" ");
-  const eraLine = eraLine0 + protagonistOutfitNote;
+  const eraLine = eraLine0 + protagonistOutfitNote + (creature ? ` The protagonist is a "${creature}", not a person; this clothing rule is only for human characters.` : "");
 
   const pageNum = Number(pageIndex) + 1;
   const flowRoleEn =
@@ -615,8 +624,12 @@ function buildImagePrompt(selection, scene, pageIndex) {
     `Character bible: ${characterBible}. This is the single named protagonist${speciesNote}. Keep the exact same face shape, hairstyle, eye color, body proportions, outfit, accessories, colors, and facial features on every page.`,
     "Treat the character bible as a fixed character design: reproduce the protagonist's face, hairstyle, body proportions, and the exact same outfit identically on every page. Only the pose, action, expression, and scene change between pages.",
     consistencyLine,
-    "Outfit lock: the protagonist wears the exact same outfit with the same colors on every page — the same top, same bottoms, same shoes, and same accessories. Never change, recolor, or restyle the clothing between pages.",
-    "Anatomy must be correct and natural: the protagonist has exactly one head, two arms, and two hands with five fingers each, and two legs. Never draw extra, duplicated, or floating hands, arms, fingers, or limbs; no deformed or merged fingers.",
+    creature
+      ? "Look lock: the protagonist keeps the exact same shape, colors, and accessories on every page. Never change, recolor, or restyle it between pages."
+      : "Outfit lock: the protagonist wears the exact same outfit with the same colors on every page — the same top, same bottoms, same shoes, and same accessories. Never change, recolor, or restyle the clothing between pages.",
+    creature
+      ? "Anatomy must be natural for this animal or object: no extra, duplicated, or floating limbs or body parts. Add human clothing only if the student described it."
+      : "Anatomy must be correct and natural: the protagonist has exactly one head, two arms, and two hands with five fingers each, and two legs. Never draw extra, duplicated, or floating hands, arms, fingers, or limbs; no deformed or merged fingers.",
     "Supporting characters may appear only when needed by the story, but keep them small and secondary. They must not distract from, replace, duplicate, or be confused with the protagonist.",
     "Do not include Geumsami, the app narrator mascot (a cute ginseng-root character with green leaves and red berries on its head, a green scarf, green vest, brown shorts and a brown satchel), logos, watermark, text labels, captions, or any extra sticker-like overlay inside the generated illustration.",
     `Setting bible: ${settingBible[placeKey] || (placeKey === "custom" ? `${cleanPromptText(place, 40)} — the place the student wrote, drawn as a believable present-day Korean location that clearly matches this name` : settingBible.village)}. Keep the same world design, palette, lighting mood, and material style across pages.`,

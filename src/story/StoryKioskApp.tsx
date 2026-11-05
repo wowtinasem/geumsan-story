@@ -62,6 +62,8 @@ type StoryWork = {
   featureIds: string[];
   featureTab: "pick" | "write";
   featureText: string;
+  creatureMode?: boolean;
+  creatureText?: string;
   trait: Choice;
   place: PlaceChoice;
   events: StorySelection["events"];
@@ -998,6 +1000,9 @@ export function StoryKioskApp() {
   const [featureIds, setFeatureIds] = useState<string[]>([]);
   const [featureTab, setFeatureTab] = useState<"pick" | "write">("pick");
   const [featureText, setFeatureText] = useState("");
+  // 동물·사물 주인공(직접 쓰기). 켜면 유형·나이대 대신 쓴 것이 주인공이 된다.
+  const [creatureMode, setCreatureMode] = useState(false);
+  const [creatureText, setCreatureText] = useState("");
   const [trait, setTrait] = useState<Choice>(defaultTrait);
   const [place, setPlace] = useState<PlaceChoice>(defaultPlace);
   const [events, setEvents] = useState<StorySelection["events"]>({
@@ -1080,10 +1085,14 @@ export function StoryKioskApp() {
   );
   // 직접 쓴 모습(옷차림 포함)은 그림 서버가 기본 옷 대신 쓴다. 금지어가 들어간 글은 넣지 않는다.
   const lookText = featureTab === "write" && featureTextTrimmed && !featureTextBlocked ? featureTextTrimmed : "";
+  const creatureTrimmed = creatureText.trim();
+  const creatureBlocked = creatureTrimmed ? isBlockedCustomChoice(creatureTrimmed) : false;
+  const creature = creatureMode && creatureTrimmed && !creatureBlocked ? creatureTrimmed : "";
   const selection = useMemo(() => {
     const base = buildSelection(character, trait, place, events, heroName, gender, hairDesc, featureDescs, heroAgeId);
-    return { ...base, character: { ...base.character, lookText }, artStyle };
-  }, [character, trait, place, events, heroName, gender, hairDesc, featureDescs, heroAgeId, lookText, artStyle]);
+    const withCreature = creature ? { creature, heroLabel: creature, ageDesc: "" } : {};
+    return { ...base, character: { ...base.character, lookText, ...withCreature }, artStyle };
+  }, [character, trait, place, events, heroName, gender, hairDesc, featureDescs, heroAgeId, lookText, creature, artStyle]);
   const pdfMetadata = useMemo(
     () =>
       buildStoryPdfMetadata({
@@ -1094,9 +1103,10 @@ export function StoryKioskApp() {
         gender,
         age: heroAgeId,
         createdAt: new Date(),
-        ownerLabel: fileOwner
+        ownerLabel: fileOwner,
+        heroWord: creature
       }),
-    [heroName, place.name, gender, heroAgeId, fileOwner]
+    [heroName, place.name, gender, heroAgeId, fileOwner, creature]
   );
   const currentStepIndex = stepOrder.indexOf(step);
   const currentSceneImage = step === "result" ? sceneImages[pageIndex] || fallbackSceneImage(sceneImages, pageIndex) : undefined;
@@ -1155,6 +1165,8 @@ export function StoryKioskApp() {
       setFeatureIds([]);
       setFeatureTab("pick");
       setFeatureText("");
+      setCreatureMode(false);
+      setCreatureText("");
       setTrait(defaultTrait);
       setPlace(defaultPlace);
       setEvents({
@@ -1198,6 +1210,8 @@ export function StoryKioskApp() {
     setFeatureIds(work.featureIds);
     setFeatureTab(work.featureTab);
     setFeatureText(work.featureText);
+    setCreatureMode(Boolean(work.creatureMode));
+    setCreatureText(work.creatureText || "");
     setTrait(work.trait);
     setPlace(work.place);
     setEvents(work.events);
@@ -1221,6 +1235,8 @@ export function StoryKioskApp() {
       featureIds,
       featureTab,
       featureText,
+      creatureMode,
+      creatureText,
       trait,
       place,
       events,
@@ -1231,7 +1247,7 @@ export function StoryKioskApp() {
       sceneImages
     };
     void saveWork(workOwner, work);
-  }, [hasWork, workOwner, story, sceneImages, character, heroName, gender, heroAgeId, hairColorId, featureIds, featureTab, featureText, trait, place, events, customTrait, customEvents, artStyle]);
+  }, [hasWork, workOwner, story, sceneImages, character, heroName, gender, heroAgeId, hairColorId, featureIds, featureTab, featureText, creatureMode, creatureText, trait, place, events, customTrait, customEvents, artStyle]);
 
   // "다시 만들기": 학생은 선생님(관리자) 허락이 있어야 한다. 허락되면 지금 동화를 지우고 주인공 고르기부터.
   const startOver = useCallback(async () => {
@@ -1614,6 +1630,10 @@ export function StoryKioskApp() {
   function move(delta: number) {
     if (delta > 0 && step === "character" && isBlockedCustomChoice(heroName)) {
       setCustomError("주인공 이름에 쓸 수 없는 말이 있어요. 다른 이름을 써 주세요.");
+      return;
+    }
+    if (delta > 0 && step === "character" && creatureMode && (!creatureTrimmed || creatureBlocked)) {
+      setCustomError(creatureBlocked ? "동물·사물에 쓸 수 없는 말이 있어요. 다른 표현으로 써 주세요." : "어떤 동물이나 사물인지 써 주세요.");
       return;
     }
     const next = stepOrder[currentStepIndex + delta];
@@ -2205,14 +2225,15 @@ export function StoryKioskApp() {
                           <button
                             key={item.id}
                             type="button"
-                            aria-pressed={gender === item.id}
+                            aria-pressed={!creatureMode && gender === item.id}
                             onClick={() => {
                               if (gender !== item.id) setHeroAgeId(defaultHeroAgeId[item.id]);
                               setGender(item.id);
+                              setCreatureMode(false);
                             }}
                             className={[
                               "min-h-12 break-keep rounded-xl border-2 px-1 text-sm font-black leading-tight transition active:scale-[0.98] sm:text-base",
-                              gender === item.id
+                              !creatureMode && gender === item.id
                                 ? "border-[#FFB15D] bg-[#F0633C] text-white"
                                 : "border-[#73DFFF]/25 bg-[#151F41] text-[#D4F5FF]"
                             ].join(" ")}
@@ -2223,6 +2244,35 @@ export function StoryKioskApp() {
                       </div>
                     </div>
 
+                    <div className="grid gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={creatureMode}
+                        onClick={() => setCreatureMode(true)}
+                        className={[
+                          "min-h-11 rounded-xl border-2 px-3 text-sm font-black transition active:scale-[0.98] sm:text-base",
+                          creatureMode ? "border-[#FFB15D] bg-[#F0633C] text-white" : "border-[#73DFFF]/25 bg-[#151F41] text-[#D4F5FF]"
+                        ].join(" ")}
+                      >
+                        🐾 동물·사물 주인공 (직접 쓰기)
+                      </button>
+                      {creatureMode ? (
+                        <div className="grid gap-1">
+                          <input
+                            value={creatureText}
+                            onChange={(event) => setCreatureText(sanitizeTypingChoice(event.target.value))}
+                            maxLength={15}
+                            placeholder="예: 아기 고양이, 말하는 우산, 꼬마 구름"
+                            className="min-h-12 w-full rounded-xl border border-[#73DFFF]/25 bg-[#151F41] px-4 text-base font-black text-white outline-none placeholder:text-[#D4F5FF]/45 focus:border-[#FFB15D]"
+                          />
+                          <p className="text-xs font-bold text-[#D4F5FF]/70">
+                            {creatureBlocked ? "다른 표현으로 써 주세요." : "쓴 동물·사물이 주인공이 되어 그 모습과 특징대로 이야기가 펼쳐져요."}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {!creatureMode ? (
                     <div className="grid gap-2">
                       <p className="text-sm font-black text-[#FFE9B0]">나이대</p>
                       <div className={["grid gap-2", heroAgeOptions[gender].length === 4 ? "grid-cols-4" : "grid-cols-3"].join(" ")}>
@@ -2246,8 +2296,10 @@ export function StoryKioskApp() {
                       </div>
                     </div>
 
+                    ) : null}
+
                     <div className="grid gap-2">
-                      <p className="text-sm font-black text-[#FFE9B0]">{gender === "robot" ? "몸 색" : "머리색"}</p>
+                      <p className="text-sm font-black text-[#FFE9B0]">{gender === "robot" || creatureMode ? "몸 색" : "머리색"}</p>
                       <div className="grid grid-cols-6 gap-2">
                         {hairColors.map((item) => (
                           <button
