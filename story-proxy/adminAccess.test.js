@@ -160,6 +160,18 @@ describe("student login", () => {
       name: "김하늘script"
     });
   });
+
+  it("accepts a nickname only for nickname schools (보산원초)", () => {
+    assert.deepEqual(normalizeStudentInfo({ school: "보산원초등학교", name: "별빛토끼" }), {
+      school: "보산원초등학교",
+      grade: 0,
+      classNo: 0,
+      number: 0,
+      name: "별빛토끼"
+    });
+    assert.equal(normalizeStudentInfo({ school: "보산원초등학교", name: "" }), null);
+    assert.equal(normalizeStudentInfo({ school: "금산초등학교", name: "별빛토끼" }), null);
+  });
 });
 
 describe("signed session tokens", () => {

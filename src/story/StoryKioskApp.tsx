@@ -28,7 +28,8 @@ import {
   type AdminSession,
   requestAdminLogout,
   verifyAdminSession,
-  writeAdminSession
+  writeAdminSession,
+  isNicknameSchool
 } from "./adminSession";
 import { getKioskArtworkSource } from "./storyArtwork";
 import { characters, eventGroups, isNonsanSchool, nonsanPlaces, places, traits } from "./storyData";
@@ -90,7 +91,8 @@ const schoolOptions = {
     "진산초등학교",
     "추부초등학교",
     "드림초등학교",
-    "논산연무중앙초등학교"
+    "논산연무중앙초등학교",
+    "보산원초등학교"
   ],
   중학교: ["제원중학교", "추부중학교", "부리중학교"]
 };
@@ -104,6 +106,7 @@ function fileOwnerOf(session: Pick<AdminSession, "role" | "student"> | null) {
   if (session?.role !== "student" || !session.student) return "";
   const { school, grade, classNo, number, name } = session.student;
   const shortSchool = school.replace(/\s+/g, "").replace(/초등학교$/, "초").replace(/중학교$/, "중");
+  if (isNicknameSchool(school)) return `${shortSchool}_${name}`;
   return `${shortSchool}_${grade}-${classNo ?? 0}-${number}_${name}`;
 }
 
@@ -2015,6 +2018,19 @@ export function StoryKioskApp() {
                       className="min-h-10 w-full min-w-0 rounded-xl border-2 border-[#73DFFF]/30 bg-[#151F41]/90 px-3 text-base font-black text-white outline-none placeholder:text-[#D4F5FF]/45 focus:border-[#FFB15D]"
                     />
                   ) : null}
+                  {isNicknameSchool(studentSchool) ? (
+                    <label className="grid gap-0.5 text-xs font-black text-[#D4F5FF]">
+                      <span className={titlePortrait ? "sr-only" : ""}>닉네임</span>
+                      <input
+                        name="nickname"
+                        autoComplete="off"
+                        placeholder="닉네임 (예: 별빛토끼)"
+                        value={studentName}
+                        onChange={(event) => setStudentName(sanitizeFeatureText(event.target.value).slice(0, 10))}
+                        className="min-h-10 w-full min-w-0 rounded-xl border-2 border-[#73DFFF]/30 bg-[#151F41]/90 px-3 text-base font-black text-white outline-none placeholder:text-[#D4F5FF]/45 focus:border-[#FFB15D]"
+                      />
+                    </label>
+                  ) : (
                   <div className="grid grid-cols-[1fr_1fr_1fr_2fr] gap-2">
                     <label className="grid gap-0.5 text-xs font-black text-[#D4F5FF]">
                       <span className={titlePortrait ? "sr-only" : ""}>학년</span>
@@ -2064,6 +2080,7 @@ export function StoryKioskApp() {
                       />
                     </label>
                   </div>
+                  )}
                   <button type="submit" disabled={classLoginPending} className="mt-0.5 min-h-11 rounded-xl border-2 border-[#FFB15D] bg-[#F0633C] px-4 text-base font-black text-white shadow-[0_0_20px_rgba(240,99,60,0.26)] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#6B5C72]">
                     {classLoginPending ? "확인 중" : "동화 만들기 시작"}
                   </button>

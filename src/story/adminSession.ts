@@ -32,10 +32,16 @@ type AdminAuthResponse = {
   reason?: string;
 };
 
-// 화면 위쪽·PDF 아래쪽에 보이는 이름표. 예: "금산초 4학년 12번 홍길동"
+// 닉네임만 받는 학교(학년·반·번호를 받지 않는다). 서버 adminAccess.js의 isNicknameSchool과 같게 둔다.
+export function isNicknameSchool(school?: string) {
+  return /보산원/.test(String(school || ""));
+}
+
+// 화면 위쪽·PDF 아래쪽에 보이는 이름표. 예: "금산초 4학년 12번 홍길동", 닉네임 학교는 "보산원초등학교 별빛"
 export function sessionLabel(session: Pick<AdminSession, "role" | "student">) {
   if (session.role === "student" && session.student) {
     const { school, grade, classNo, number, name } = session.student;
+    if (isNicknameSchool(school)) return `${school} ${name}`;
     return `${school} ${grade}학년 ${classNo ? `${classNo}반 ` : ""}${number}번 ${name}`;
   }
   return "관리자";
@@ -137,6 +143,14 @@ export async function requestStudentLogin(input: {
   const name = input.name.trim();
   if (!school) {
     return { ok: false, message: "학교를 골라 주세요.", reason: "missing_input" };
+  }
+  if (isNicknameSchool(school)) {
+    if (!name) return { ok: false, message: "닉네임을 적어 주세요.", reason: "missing_input" };
+    try {
+      return await postAdmin("/api/student-login", { school, grade: "0", classNo: "0", number: "0", name });
+    } catch {
+      return networkError;
+    }
   }
   if (!input.grade.trim() || !input.classNo.trim() || !input.number.trim() || !name) {
     return { ok: false, message: "학년, 반, 번호, 이름을 모두 적어 주세요.", reason: "missing_input" };

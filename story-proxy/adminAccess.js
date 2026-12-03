@@ -41,6 +41,11 @@ export function isMiddleSchool(school) {
   return /중(학교)?$/.test(String(school || "").replace(/\s+/g, ""));
 }
 
+// 닉네임만 받는 학교(학년·반·번호를 받지 않는다). 앱의 isNicknameSchool(adminSession.ts)과 같게 둔다.
+export function isNicknameSchool(school) {
+  return /보산원/.test(String(school || ""));
+}
+
 export function normalizeStudentInfo(input = {}) {
   const clean = (value, max) =>
     String(value ?? "")
@@ -55,6 +60,8 @@ export function normalizeStudentInfo(input = {}) {
   const number = Number(String(input.number ?? "").trim());
 
   if (!school || !name) return null;
+  // 닉네임 학교: 학년·반·번호는 0으로 둔다(사용량은 학교+닉네임으로 센다).
+  if (isNicknameSchool(school)) return { school, grade: 0, classNo: 0, number: 0, name };
   if (!Number.isInteger(grade) || grade < 1 || grade > 6) return null;
   if (!Number.isInteger(classNo) || classNo < 1 || classNo > 20) return null;
   if (!Number.isInteger(number) || number < 1 || number > 99) return null;
